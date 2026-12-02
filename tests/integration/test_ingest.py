@@ -70,3 +70,16 @@ def test_unaligned_bounds_rejected(tmp_path: Path) -> None:
     bad = IngestRequest("XAUUSD", datetime(2022, 3, 7, 0, 30, tzinfo=UTC), END, 1000.0, "s", "t")
     with pytest.raises(ValueError):
         ingest(bad, fetcher({}), tmp_path, "m.json", clock())
+
+
+def test_ingest_resumes_from_existing_raw_without_overwriting(tmp_path: Path) -> None:
+    f1 = fetcher({0: GOOD, 1: b"", 2: None, 3: GOOD})
+    first = fetcher({0: GOOD, 1: None, 2: None, 3: None})
+    ingest(req(), first, tmp_path, "m1.json", clock())
+    # simulate interruption: processed + manifest removed, raw kept
+    (tmp_path / "m1.json").unlink()
+    (tmp_path / "processed/ticks/2022-03.parquet").unlink()
+    ingest(req(), f1, tmp_path, "m2.json", clock())
+    assert len(f1.calls) == 3  # hour 0 reused from disk, not refetched  # type: ignore[attr-defined]
+    rel = "raw/" + hour_relpath("XAUUSD", START)
+    assert (tmp_path / rel).read_bytes() == GOOD

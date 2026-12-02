@@ -53,7 +53,13 @@ def validate_ticks(ticks: pd.DataFrame) -> ValidationReport:
     if (spread == 0).any():
         report.warnings.append(f"zero spread in {int((spread == 0).sum())} ticks")
     if ts.duplicated().any():
-        report.errors.append(f"duplicate timestamps: {int(ts.duplicated().sum())}")
+        # Contract: identical duplicate rows are counted and reported, conflicting ones are errors.
+        ident = int(ticks.duplicated().sum())
+        conflicting = int(ts.duplicated().sum()) - ident
+        if ident:
+            report.warnings.append(f"identical duplicate rows: {ident}")
+        if conflicting:
+            report.errors.append(f"duplicate timestamps with conflicting quotes: {conflicting}")
     if not ts.is_monotonic_increasing:
         report.errors.append("timestamps are not sorted ascending")
     return report

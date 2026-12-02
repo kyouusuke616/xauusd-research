@@ -1,6 +1,6 @@
 # XAU-001 data contract
 
-Status: contract frozen in Phase 0. **No real data has been downloaded, inspected or accepted.** Claims about the source below are assumptions to verify against a sample in Phase 1, not facts established here.
+Status: contract frozen in Phase 0. **No real data has been downloaded, inspected or accepted** (Phase 1 tooling exists; the first real download was blocked by HTTP 429 from the provider, see README). Claims about the source below are assumptions to verify against a sample in Phase 1, not facts established here.
 
 ## Source
 

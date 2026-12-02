@@ -10,6 +10,7 @@ ticks. The month in the URL is zero-based.
 from __future__ import annotations
 
 import lzma
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -43,18 +44,42 @@ def hour_url(instrument: str, hour: datetime) -> str:
     return f"{BASE_URL}/{hour_relpath(instrument, hour)}"
 
 
-def http_fetcher(timeout: float = 30.0) -> Fetcher:
-    """Real-network fetcher (never used by tests). Non-404 errors propagate: no silent gaps."""
+class RateLimitedError(RuntimeError):
+    """The source kept answering HTTP 429 after all backoff attempts. Never treated as 'no data'."""
+
+
+def http_fetcher(
+    timeout: float = 30.0,
+    *,
+    max_attempts: int = 6,
+    base_delay: float = 5.0,
+    min_interval: float = 0.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Fetcher:
+    """Real-network fetcher (never used by tests).
+
+    404 means the hour does not exist (``None``). HTTP 429 is retried with exponential backoff,
+    honouring ``Retry-After``; if it persists, ``RateLimitedError`` is raised. The client identity
+    is never altered to dodge limits. Any other error propagates: no silent gaps.
+    """
 
     def fetch(url: str) -> bytes | None:
-        try:
-            with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
-                data: bytes = response.read()
-                return data
-        except urllib.error.HTTPError as exc:
-            if exc.code == 404:
-                return None
-            raise
+        for attempt in range(max_attempts):
+            if min_interval:
+                sleep(min_interval)
+            try:
+                with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
+                    data: bytes = response.read()
+                    return data
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    return None
+                if exc.code != 429:
+                    raise
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                delay = float(retry_after) if retry_after and retry_after.isdigit() else None
+                sleep(delay if delay is not None else base_delay * 2**attempt)
+        raise RateLimitedError(f"HTTP 429 persisted after {max_attempts} attempts: {url}")
 
     return fetch
 

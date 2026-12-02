@@ -78,6 +78,16 @@ def ingest(
     retrieved: dict[str, str] = {}
     for hour in _hours(request.start, request.end):
         rel = hour_relpath(request.instrument, hour)
+        existing = raw_dir / rel
+        if existing.exists():  # resume after an interrupted run: reuse, never overwrite
+            cached = existing.read_bytes()
+            retrieved[rel] = datetime.fromtimestamp(existing.stat().st_mtime, UTC).isoformat()
+            files.append(Path("raw") / rel)
+            hour_status[rel] = "ok" if cached else "empty"
+            frames.setdefault(hour.strftime("%Y-%m"), []).append(
+                decode_bi5(cached, hour, request.price_scale, request.source)
+            )
+            continue
         raw = fetcher(hour_url(request.instrument, hour))
         if raw is None:
             hour_status[rel] = "missing"
