@@ -1,0 +1,46 @@
+# XAU-001 machine-readable protocol parameters. Must agree with docs/research_protocol.md
+# (checked by tests/unit/test_protocol_config.py). Null values are frozen in Phase 1 from the
+# coverage report, before any model run and without looking at returns.
+protocol_id: XAU-001
+schema_version: 1
+seed: 20261202
+calendar:
+  timezone: America/New_York
+  cut_local_time: "17:00"
+  sessions_per_year: 260
+  max_close_staleness_minutes: null
+  min_ticks_per_session: null
+  max_tick_gap_minutes: null
+bands:
+  development_start: null          # first complete month with valid data (Phase 1)
+  development_end: "2015-12-31"
+  validation_end: "2021-10-31"
+  embargo_months: 13
+  final_start: "2022-12-01"
+horizons: [5, 20]
+retrain: monthly
+event_quantile: 0.90
+min_training_sessions: 252
+attempt_budget: 12
+baselines:
+  historical_window: 20
+  ewma_lambda_grid: [0.90, 0.94, 0.97, 0.99]
+  garch_innovation: student_t
+  garch_ablation: normal
+  har_lags: [1, 5, 22]
+candidate:
+  model: gaussian_hmm
+  n_states_grid: [2, 3, 4]
+  inputs: [log_return, realized_vol_20]
+  probabilities: filtered
+bootstrap:
+  method: paired_moving_block
+  block_length: 20
+  sensitivity_blocks: [40, 60]
+  repetitions: 10000
+  confidence: 0.95
+  multiplicity: holm
+tsmom:
+  lookback_sessions: 260
+  target_vol_annual: 0.10
+  max_gross_leverage: 1.0
