@@ -1,0 +1,21 @@
+# Cost scenarios (assumptions for sensitivity analysis, not market estimates).
+# Spread multipliers apply to the observed half-spread. Slippage and swap values are null
+# placeholders in Phase 0 and MUST be filled from a documented schedule before any stage-2 run;
+# xau.config.load_costs(require_complete=True) refuses nulls.
+schema_version: 1
+scenarios:
+  low:
+    spread_multiplier: 1.0
+    slippage_bps: null
+    swap_long_bps_per_session: null
+    swap_short_bps_per_session: null
+  base:
+    spread_multiplier: 2.0
+    slippage_bps: null
+    swap_long_bps_per_session: null
+    swap_short_bps_per_session: null
+  high:
+    spread_multiplier: 3.0
+    slippage_bps: null
+    swap_long_bps_per_session: null
+    swap_short_bps_per_session: null
