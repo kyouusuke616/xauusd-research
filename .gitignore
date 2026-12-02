@@ -15,3 +15,4 @@ __pycache__/
 !/data/processed/.gitkeep
 !/reports/.gitkeep
 !/reports/coverage_report.md
+/data/sample/

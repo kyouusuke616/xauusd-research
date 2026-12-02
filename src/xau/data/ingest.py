@@ -12,6 +12,7 @@ from typing import Any
 
 import pandas as pd
 
+from xau.data.calendar import in_weekend_closure
 from xau.data.dukascopy import Fetcher, decode_bi5, hour_relpath, hour_url
 from xau.data.manifest import ManifestError, build_manifest, write_manifest
 from xau.data.schema import ValidationReport, validate_ticks
@@ -28,6 +29,7 @@ class IngestRequest:
     price_scale: float
     source: str
     terms_version: str  # recorded terms-of-use review; required, never defaulted
+    skip_weekend: bool = False  # skip hours wholly inside the weekend closure (not requested)
 
 
 def _write_exclusive(path: Path, data: bytes) -> None:
@@ -47,6 +49,12 @@ def _hours(start: datetime, end: datetime) -> list[datetime]:
     return [start + timedelta(hours=i) for i in range(count)]
 
 
+def _in_closure(hour: datetime) -> bool:
+    """True when the whole UTC hour lies inside the weekend closure (Fri 17:00 NY, Sun 17:00 NY)."""
+    edges = pd.DatetimeIndex([hour, hour + timedelta(minutes=59, seconds=59, milliseconds=999)])
+    return bool(in_weekend_closure(edges).all())
+
+
 def _git_commit() -> str:
     try:
         out = subprocess.run(
@@ -63,6 +71,7 @@ def ingest(
     data_dir: Path,
     manifest_name: str,
     now: Callable[[], datetime] | None = None,
+    progress: Callable[[int, int], None] | None = None,
 ) -> dict[str, Any]:
     """Download hourly files, store raw bytes unchanged, write monthly Parquet and a manifest.
 
@@ -76,8 +85,14 @@ def ingest(
     hour_status: dict[str, str] = {}
     frames: dict[str, list[pd.DataFrame]] = {}
     retrieved: dict[str, str] = {}
-    for hour in _hours(request.start, request.end):
+    all_hours = _hours(request.start, request.end)
+    for i, hour in enumerate(all_hours):
+        if progress and i % 500 == 0:
+            progress(i, len(all_hours))
         rel = hour_relpath(request.instrument, hour)
+        if request.skip_weekend and _in_closure(hour):
+            hour_status[rel] = "skipped_weekend"
+            continue
         existing = raw_dir / rel
         if existing.exists():  # resume after an interrupted run: reuse, never overwrite
             cached = existing.read_bytes()
@@ -134,6 +149,7 @@ def ingest(
         "processing_version": PROCESSING_VERSION,
         "calendar_rule_version": CALENDAR_RULE_VERSION,
         "code_commit": _git_commit(),
+        "skip_weekend": request.skip_weekend,
         "hour_status": hour_status,
         "rows": rows,
         "timestamp_bounds": bounds,

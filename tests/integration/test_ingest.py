@@ -83,3 +83,26 @@ def test_ingest_resumes_from_existing_raw_without_overwriting(tmp_path: Path) ->
     assert len(f1.calls) == 3  # hour 0 reused from disk, not refetched  # type: ignore[attr-defined]
     rel = "raw/" + hour_relpath("XAUUSD", START)
     assert (tmp_path / rel).read_bytes() == GOOD
+
+
+def test_weekend_hours_are_skipped_and_recorded(tmp_path: Path) -> None:
+    sat = datetime(2022, 3, 5, 0, tzinfo=UTC)  # Saturday
+    r = IngestRequest(
+        "XAUUSD", sat, datetime(2022, 3, 5, 3, tzinfo=UTC), 1000.0, "synthetic:bi5", "t", True
+    )
+    f = fetcher({0: GOOD, 1: GOOD, 2: GOOD})
+    m = ingest(r, f, tmp_path, "m.json", clock())
+    assert f.calls == []  # type: ignore[attr-defined]
+    assert set(m["metadata"]["hour_status"].values()) == {"skipped_weekend"}
+    assert m["metadata"]["skip_weekend"] is True
+
+
+def test_weekday_edges_not_skipped(tmp_path: Path) -> None:
+    # Friday 17:00 NY (22:00 UTC, EST) hour holds the close tick; Sunday 17:00 NY reopens
+    fri = datetime(2022, 3, 4, 22, tzinfo=UTC)
+    sun = datetime(2022, 3, 6, 22, tzinfo=UTC)
+    from xau.data.ingest import _in_closure
+
+    assert not _in_closure(fri) and not _in_closure(sun)
+    assert _in_closure(datetime(2022, 3, 4, 23, tzinfo=UTC))
+    assert _in_closure(datetime(2022, 3, 6, 21, tzinfo=UTC))
