@@ -12,6 +12,7 @@ dependencies = [
   "numpy>=2.0,<2.4",  # pandas 2.3 emits Timedelta DeprecationWarnings on numpy>=2.4
   "pandas>=2.2,<3",
   "PyYAML>=6,<7",
+  "pyarrow>=17,<22",
 ]
 
 [dependency-groups]

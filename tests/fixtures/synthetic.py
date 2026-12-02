@@ -34,3 +34,12 @@ def synthetic_ticks(sessions: list[date], per_session: int = 6, seed: int = 11) 
     frame = pd.DataFrame(rows, columns=cols)
     frame["ts_utc"] = pd.to_datetime(frame["ts_utc"], utc=True).astype("datetime64[ms, UTC]")
     return frame
+
+
+def synthetic_bi5(records: list[tuple[int, int, int, float, float]]) -> bytes:
+    """SYNTHETIC `.bi5` payload: (ms_offset, ask_int, bid_int, ask_vol, bid_vol) records."""
+    import lzma
+    import struct
+
+    body = b"".join(struct.pack(">IIIff", *r) for r in records)
+    return lzma.compress(body) if body else b""
